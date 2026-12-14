@@ -13,7 +13,7 @@ Legend: ✅ implemented in `xray.py` · ⬜ not implemented yet.
 | `getTest` | query | ✅ | single test, richer fields (specs, preconditions) |
 | `getExpandedTest` | query | ✅ | resolves call-test steps inline (`calledTestIssueId`) |
 | `Test.history` (field on `getTests`) | query | ✅ (via `get_test_history`) | the Jira "Xray History" tab: `{version, user, date, action, changes{field, change}}`, `limit` max 100 + `start` paging. Not a root query — there is no `getTestHistory` |
-| `Test.testVersions` (field) | query | ⬜ | list Test versions (`id, name, default, archived, lastModified`, steps per version) |
+| `Test.testVersions` (field) | query | ✅ (via `get_test_versions`) | list Test versions (`id, name, default, archived, lastModified`, steps per version). The API has **no** mutation to create, archive, delete or set the default Test version — UI only |
 | `getExpandedTests` | query | ⬜ | plural/JQL variant of the above |
 | `createTest` | mutation | ✅ | Manual/Cucumber/Generic |
 | `deleteTest` | mutation | ⬜ (excluded by request) | `issueId` |
@@ -26,7 +26,7 @@ Legend: ✅ implemented in `xray.py` · ⬜ not implemented yet.
 
 | Op | Kind | Status |
 |---|---|---|
-| `addTestStep` | mutation | ✅ (incl. step `attachments`) |
+| `addTestStep` | mutation | ✅ (incl. step `attachments`, `position`, `versionId`) |
 | `updateTestStep` | mutation | ✅ (incl. `attachments: {add, removeIds}`) |
 | `removeTestStep` | mutation | ✅ |
 | `removeAllTestSteps` | mutation | ⬜ (excluded by request) |

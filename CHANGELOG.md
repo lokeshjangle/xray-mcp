@@ -8,6 +8,23 @@ or renamed, a required argument added, a return shape changed), MINOR for new
 tools or new arguments that existing calls can ignore, PATCH for fixes that leave
 every tool signature as it was.
 
+## 1.3.0
+
+Test versions (the "Version: v1 DEFAULT" dropdown). 47 tools total.
+
+- New tool `get_test_versions` in `tests.py`: batched, read-only; lists each Test's versions
+  (`id`, `name`, `default`, `archived`, `lastModified`, `testType`) with each version's own
+  steps and their attachments, via the `testVersions` field on `getTests`.
+- `add_test_step` takes an optional `version_id` to add the step to that version instead of
+  the default.
+- Fix: `add_test_step` with `at_position` sent an `atPosition` argument, which Xray's schema
+  does not have (it is `position`), so inserting at a position failed; appending was
+  unaffected. It now sends `position`, and sends `position`/`versionId` only when given.
+- `update_test_step` / `remove_test_step` are unchanged: Xray addresses a step by id only, so
+  a step of a non-default version is edited via the id `get_test_versions` lists for it.
+- Not possible via the API, so not implemented: creating, archiving, deleting or setting
+  the default Test version.
+
 ## 1.2.0
 
 New tool `get_test_history` in `tests.py` (46 tools total). Reads the Jira "Xray History"

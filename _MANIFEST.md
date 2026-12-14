@@ -11,9 +11,12 @@ how to work in it.
 | `check_readiness.py` | Mechanical check that every `_MANIFEST.md` matches its folder's actual contents and that the server still imports/registers tools. Run before calling any change done. |
 | `AGENTS.md` | Every-session rules for agents working in this repo: conventions, orientation order, pre-finish checklist. |
 | `main.py` | Leftover `uv init` boilerplate (prints a hello message). Not part of the MCP server; safe to ignore. |
-| `pyproject.toml` | Project metadata and dependencies (`mcp[cli]`, `requests`). |
+| `pyproject.toml` | Project metadata, version, and dependencies (`mcp[cli]`, `requests`, `truststore`). |
 | `uv.lock` | `uv`-generated lockfile pinning resolved dependency versions. Regenerate with `uv sync`; don't hand-edit. |
 | `README.md` | Project overview, tool catalog, credentials setup, and run instructions. |
+| `CHANGELOG.md` | One entry per released version (version itself lives in `pyproject.toml`); add an entry in the same change as a bump. |
+| `.gitignore` | Keeps `.venv/`, `__pycache__/`, `.claude/settings.local.json` and `*.log` out of the repo. |
+| `.kiro/` | Kiro IDE settings (`settings/mcp.json`, currently an empty server list). Not used by the server. |
 | `XRAY_API_REFERENCE.md` | Full catalog of Xray Cloud's GraphQL queries/mutations (28 queries + 82 mutations) with implementation status and what's queued up next. |
 | `_MANIFEST.md` | This file. |
 | `.venv/` | Local virtual environment created by `uv sync`. Not source — excluded from version control. |

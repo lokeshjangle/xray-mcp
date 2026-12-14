@@ -10,7 +10,7 @@ Claude Code, Cursor, or any MCP client — no hand-written GraphQL, no shell-esc
 [![Python](https://img.shields.io/badge/python-3.13%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![MCP](https://img.shields.io/badge/MCP-FastMCP-6B4FBB)](https://github.com/modelcontextprotocol)
 [![Xray Cloud](https://img.shields.io/badge/Xray-Cloud%20GraphQL%20API-0052CC?logo=jira&logoColor=white)](https://docs.getxray.app/)
-[![Tools](https://img.shields.io/badge/tools-46-2EA44F)](XRAY_API_REFERENCE.md)
+[![Tools](https://img.shields.io/badge/tools-47-2EA44F)](XRAY_API_REFERENCE.md)
 
 </div>
 
@@ -53,7 +53,7 @@ Every tool accepts a SIL key **or** a numeric Jira issue id anywhere an issue is
 `client._resolve_id()` looks the key up via JQL the first time it's needed.
 
 **Batching.** Most tools take a *list* of keys/ids/specs, not a single one — pass a list even
-for one item. Reads (`get_test`, `get_test_steps`, `get_test_history`, `get_test_set`, `get_test_plan`,
+for one item. Reads (`get_test`, `get_test_steps`, `get_test_history`, `get_test_versions`, `get_test_set`, `get_test_plan`,
 `get_test_execution`, `get_test_run`) resolve and fetch the whole batch in one or two GraphQL
 round trips, capped at 100 items. Mutations (`create_*`, `delete_*`, `update_test`,
 `update_test_run_*`, `add/remove_defects_to_test_run`, `add/remove_evidence_*`) still run one
@@ -71,8 +71,9 @@ back tagged `found`/`ok` plus an `error` on failure, in the same order as the in
 | `get_test_steps` | Batched: read steps (with attachment ids/filenames) for a list of Tests in one call. |
 | `get_test` | Batched: fetch full Test details (type, Gherkin/unstructured body, steps, preconditions) for a list of Tests in one call. |
 | `get_test_history` | Batched: read the "Xray History" tab (who changed steps/folder/linked executions and plans, when) for a list of Tests in one call. Paged, up to 100 entries per Test. |
+| `get_test_versions` | Batched: list each Test's versions (the "Version: v1 DEFAULT" dropdown — id, name, default, archived, last modified) with each version's own steps. Use a version `id` as `version_id` elsewhere. |
 | `get_expanded_test` | Like `get_test`, with call-test steps resolved inline (`calledTestIssueId`). Single Test only — no batched variant yet. |
-| `add_test_step` | Append or insert a step at a given position, optionally with file attachments (`file_path` or base64). Single Test only. |
+| `add_test_step` | Append or insert a step at a given position, optionally with file attachments (`file_path` or base64), in the default or a chosen Test version (`version_id`). Single Test only. |
 | `update_test_step` | Change `action` / `data` / `result` and/or add/remove attachments on an existing step by step id. Single step only. |
 | `remove_test_step` | Delete a step by step id (later steps renumber automatically). Single step only. |
 | `create_test` | Batched: create a list of whole Manual/Cucumber/Generic Test issues (steps with optional attachments, folder, priority, labels, sub-team) in one call. One Xray mutation per item; per-item success/failure. |

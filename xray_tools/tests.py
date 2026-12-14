@@ -24,6 +24,7 @@ def get_test_steps(issue_keys_or_ids: list[str]) -> list[dict]:
     - found: { key_or_id, found: true, issueId, key, summary, testType, steps }
     - not found / malformed: { key_or_id, found: false, error }
     Each step carries `attachments: [{id, filename}]` — the ids `update_test_step` removes by.
+    Steps are those of the DEFAULT Test version; use `get_test_versions` for other versions.
     A malformed or missing entry never fails the whole batch.
     """
     _check_batch_size(issue_keys_or_ids)
@@ -245,6 +246,93 @@ def get_test_history(issue_keys_or_ids: list[str], limit: int = 100, start: int 
 
 
 @mcp.tool()
+def get_test_versions(issue_keys_or_ids: list[str]) -> list[dict]:
+    """
+    List the Test versions of one or more Tests (the "Version: v1 DEFAULT" dropdown in Jira),
+    each with its own manual steps — pass a list even for just one Test, up to 100 at a time;
+    SIL keys and numeric Jira issue ids can be mixed. Read-only.
+
+    Returns one entry per input, in the same order:
+    - found: { key_or_id, found: true, issueId, key, summary, total, versions: [{ id, name,
+      default, archived, lastModified, testType, steps: [{id, action, data, result,
+      attachments: [{id, filename}]}] }] }
+    - not found / malformed: { key_or_id, found: false, error }
+
+    Use a version's `id` as `version_id` in add_test_step / update_unstructured_test_definition /
+    update_gherkin_test_definition to target that version instead of the default. To edit or
+    remove a step of a given version, pass that step's `id` (from its version's `steps`) to
+    update_test_step / remove_test_step — Xray's API takes only a step id for those. Up to 100 versions
+    per Test; `total` says how many exist. Xray's API cannot create, archive or change the
+    default version — do that in the Jira UI.
+    """
+    _check_batch_size(issue_keys_or_ids)
+    numeric_ids, keys_to_resolve, errors = _split_keys(issue_keys_or_ids)
+    key_to_id = _bulk_resolve(keys_to_resolve, "getTests", errors)
+
+    all_ids = numeric_ids + list(key_to_id.values())
+    id_to_test: dict[str, dict] = {}
+    if all_ids:
+        query = """
+        query($ids: [String], $limit: Int!) {
+          getTests(issueIds: $ids, limit: $limit) {
+            results {
+              issueId
+              jira(fields: ["key", "summary"])
+              testVersions(limit: 100) {
+                total
+                results {
+                  id name default archived lastModified
+                  testType { name }
+                  steps { id action data result attachments { id filename } }
+                }
+              }
+            }
+          }
+        }
+        """
+        data = _graphql(query, {"ids": all_ids, "limit": len(all_ids)})
+        for t in data["data"]["getTests"]["results"]:
+            id_to_test[t["issueId"]] = t
+
+    results: list[dict] = []
+    for item in issue_keys_or_ids:
+        if item in errors:
+            results.append({"key_or_id": item, "found": False, "error": errors[item]})
+            continue
+        issue_id = item if item.isdigit() else key_to_id[item]
+        t = id_to_test.get(issue_id)
+        if not t:
+            results.append(
+                {"key_or_id": item, "found": False, "error": f"No Xray Test found for issue id {issue_id}"}
+            )
+            continue
+        versions = t.get("testVersions") or {}
+        results.append(
+            {
+                "key_or_id": item,
+                "found": True,
+                "issueId": t["issueId"],
+                "key": t["jira"].get("key"),
+                "summary": t["jira"].get("summary"),
+                "total": versions.get("total"),
+                "versions": [
+                    {
+                        "id": v.get("id"),
+                        "name": v.get("name"),
+                        "default": v.get("default"),
+                        "archived": v.get("archived"),
+                        "lastModified": v.get("lastModified"),
+                        "testType": (v.get("testType") or {}).get("name"),
+                        "steps": v.get("steps") or [],
+                    }
+                    for v in versions.get("results") or []
+                ],
+            }
+        )
+    return results
+
+
+@mcp.tool()
 def get_expanded_test(issue_key_or_id: str) -> dict:
     """
     Like `get_test`, but for Manual tests that call other tests as steps: each step is
@@ -283,13 +371,15 @@ def add_test_step(
     result: str = "",
     at_position: int | None = None,
     attachments: list[dict] | None = None,
+    version_id: int | None = None,
 ) -> dict:
     """
     Add a manual test step to a Test. Appends by default; pass `at_position` (1-indexed)
-    to insert at a specific slot. `attachments` optionally attaches files to the step: each
-    item is {"file_path": "..."} (read and encoded by the server; filename/mime_type
-    inferred unless given) or {"filename", "mime_type", "base64_data"}. Returns the created
-    step's id + warnings.
+    to insert at a specific slot. `version_id` targets a Test version (ids from
+    `get_test_versions`); omit it to add to the default version. `attachments` optionally
+    attaches files to the step: each item is {"file_path": "..."} (read and encoded by the
+    server; filename/mime_type inferred unless given) or {"filename", "mime_type",
+    "base64_data"}. Returns the created step's id + warnings.
     """
     issue_id = _resolve_issue_id(issue_key_or_id)
 
@@ -301,37 +391,23 @@ def add_test_step(
     if attachments:
         step_input["attachments"] = [_attachment_input(a) for a in attachments]
 
+    # $position / $versionId are sent only when set: an unset GraphQL variable leaves the
+    # argument out entirely, so Xray appends / uses the default version.
+    query = """
+    mutation($issueId: String!, $step: CreateStepInput!, $position: Int, $versionId: Int) {
+      addTestStep(issueId: $issueId, step: $step, position: $position, versionId: $versionId) {
+        id
+        action
+        data
+        result
+      }
+    }
+    """
+    variables: dict[str, Any] = {"issueId": issue_id, "step": step_input}
     if at_position is not None:
-        query = """
-        mutation($issueId: String!, $step: CreateStepInput!, $atPosition: Int) {
-          addTestStep(issueId: $issueId, step: $step, atPosition: $atPosition) {
-            id
-            action
-            data
-            result
-          }
-        }
-        """
-        variables: dict[str, Any] = {
-            "issueId": issue_id,
-            "step": step_input,
-            "atPosition": at_position,
-        }
-    else:
-        query = """
-        mutation($issueId: String!, $step: CreateStepInput!) {
-          addTestStep(issueId: $issueId, step: $step) {
-            id
-            action
-            data
-            result
-          }
-        }
-        """
-        variables = {
-            "issueId": issue_id,
-            "step": step_input,
-        }
+        variables["position"] = at_position
+    if version_id is not None:
+        variables["versionId"] = version_id
 
     body = _graphql(query, variables, timeout=_UPLOAD_TIMEOUT_SECONDS if attachments else 60)
     return body["data"]["addTestStep"]
@@ -349,7 +425,9 @@ def update_test_step(
     """
     Update one or more fields (action / data / result) on an existing step by its step id,
     and/or add or remove its file attachments. Fetch step ids and attachment ids first via
-    `get_test_steps`. `add_attachments` items are {"file_path": "..."} or {"filename",
+    `get_test_steps` (default version) or `get_test_versions` (any version). Xray's
+    updateTestStep takes no version argument, so to edit a step of a non-default version use
+    the step id listed under that version. `add_attachments` items are {"file_path": "..."} or {"filename",
     "mime_type", "base64_data"}, same as `add_test_step`. Removing an attachment is
     irreversible. Returns any warnings from Xray.
     """
@@ -390,7 +468,8 @@ def update_test_step(
 @mcp.tool()
 def remove_test_step(step_id: str) -> dict:
     """
-    Delete a manual test step by its step id. Later steps renumber automatically.
+    Delete a manual test step by its step id. Later steps renumber automatically. Irreversible.
+    For a non-default Test version, take the step id from `get_test_versions`.
     """
     query = """
     mutation($stepId: String!) {
