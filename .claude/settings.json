@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:us.xray.cloud.getxray.app)",
+      "Bash(claude mcp *)"
+    ]
+  }
+}

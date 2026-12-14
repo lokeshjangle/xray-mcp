@@ -1,0 +1,10 @@
+# Python virtualenv — recreate with `uv sync`
+.venv/
+__pycache__/
+*.pyc
+
+# Personal Claude Code settings (hooks pointing at local paths)
+.claude/settings.local.json
+
+# Local MCP logs
+*.log
