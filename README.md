@@ -177,7 +177,7 @@ Register with your MCP client (Claude Code example):
   "mcpServers": {
     "xray": {
       "command": "uv",
-      "args": ["--directory", "C:/QaAutomation/smart-stream-learning/AI/MCP_learning/xray_mcp", "run", "python", "xray.py"],
+      "args": ["--directory", "/path/to/xray_mcp", "run", "python", "xray.py"],
       "env": {
         "XRAY_CLIENT_ID": "your-client-id",
         "XRAY_CLIENT_SECRET": "your-client-secret"
